@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script>
 /* ===== 版本與自動換新版（獨立的一段，下面的程式出錯它也照跑） ===== */
-const APP_VERSION = "1";
+const APP_VERSION = "2";
 const IS_LOCAL = !/^https?:$/.test(location.protocol);
 function readConfigText() {
   if (IS_LOCAL) return Promise.resolve("");
@@ -31,8 +31,8 @@ const configAtOpen = readConfigText();
       box.style.cssText = "position:fixed;top:12px;left:12px;right:12px;z-index:99;background:#0b2a5b;color:#fff;padding:14px;border-radius:12px;text-align:center;font-weight:700";
       document.body.appendChild(box);
       setTimeout(function () {
-        var input = /[?&]view=input/.test(location.search);
-        location.replace(location.pathname + "?v=" + version + "-" + Date.now() + (input ? "&view=input" : ""));
+        var view = location.search.match(/[?&]view=([a-z]+)/);
+        location.replace(location.pathname + "?v=" + version + "-" + Date.now() + (view ? "&view=" + view[1] : ""));
       }, 3000);
     });
   }, 30000);
@@ -41,8 +41,8 @@ const configAtOpen = readConfigText();
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a5b">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="經營看板">
-<title>拓場貿易股份有限公司 經營看板</title>
+<meta name="apple-mobile-web-app-title" content="展會客戶簿">
+<title>拓場展會客戶簿</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
@@ -51,8 +51,10 @@ const configAtOpen = readConfigText();
   header { background: #0b2a5b; color: #fff; padding: calc(14px + env(safe-area-inset-top)) 14px 14px; }
   .head { max-width: 532px; margin: 0 auto; display: flex; align-items: flex-start; gap: 10px; }
   h1 { margin: 0; font-size: 22px; flex: 1; }
+  h2 { font-size: 20px; margin: 20px 0 10px; }
   .meta { font-size: 14px; font-weight: 400; opacity: .85; }
   button { font: inherit; cursor: pointer; color: inherit; }
+  button:disabled { opacity: .6; }
   .qrbtn { background: #fff; color: #0b2a5b; border: 0; border-radius: 10px; padding: 8px 16px; font-weight: 800; }
   #modebar { background: #fff4d6; border-bottom: 1px solid #e7d9a8; padding: 8px 14px; font-size: 15px; }
   #modebar div { max-width: 532px; margin: 0 auto; }
@@ -60,25 +62,31 @@ const configAtOpen = readConfigText();
   #modebar.cloud { background: #e2f6e6; border-color: #bfe3c7; }
   .wrap { max-width: 560px; margin: 0 auto; padding: 0 14px calc(100px + env(safe-area-inset-bottom)); }
   #error { background: #fde4e4; color: #9b1c1c; border-radius: 12px; padding: 10px 14px; margin-top: 12px; }
-  .summary { font-size: 28px; font-weight: 800; margin: 16px 0 12px; }
-  .card { background: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; border-left: 10px solid #b6bdcc; }
-  .card.red { border-color: #d03b3b; } .card.yellow { border-color: #fab219; } .card.green { border-color: #0ca30c; }
-  .name { font-weight: 800; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .value { font-size: 52px; font-weight: 800; line-height: 1.25; }
-  .value small { font-size: 18px; margin-left: 6px; }
-  .light { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; white-space: nowrap; }
-  .light i { width: 40px; height: 40px; border-radius: 50%; color: #fff; font-style: normal; display: inline-flex; align-items: center; justify-content: center; }
-  .red .light i { background: #d03b3b; } .yellow .light i { background: #fab219; color: #14213d; } .green .light i { background: #0ca30c; }
+  .total { background: #fff; border-radius: 18px; padding: 18px; margin-top: 16px; text-align: center; }
+  .total b { display: block; font-size: 72px; line-height: 1.15; }
+  .counts { display: flex; gap: 8px; margin-top: 10px; }
+  .counts div { flex: 1; border-radius: 12px; padding: 8px 4px; font-weight: 800; background: #e6eaf3; }
+  .counts .hot { background: #fde4e4; } .counts .warm { background: #fff0cc; } .counts .cold { background: #e0efff; }
+  .card { background: #fff; border-radius: 16px; padding: 12px 16px; margin-bottom: 12px; border-left: 10px solid #b6bdcc; overflow-wrap: anywhere; }
+  .card.hot { border-color: #d03b3b; } .card.warm { border-color: #fab219; } .card.cold { border-color: #2a78d6; }
+  .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .name { font-size: 22px; font-weight: 800; }
+  .badge { white-space: nowrap; font-weight: 800; }
   .info { font-size: 15px; color: #55607a; }
-  svg.spark { display: block; width: 100%; height: auto; margin-top: 8px; }
-  .legend { display: flex; justify-content: space-between; font-size: 13px; color: #55607a; }
+  .actions { display: flex; gap: 8px; margin-top: 10px; }
+  .actions button { flex: 1; border: 0; border-radius: 10px; padding: 10px; background: #e6eaf3; }
+  .actions .del { flex: 0 0 auto; background: none; color: #9b1c1c; }
+  .empty { color: #55607a; text-align: center; padding: 16px 0; }
+  .chips { display: flex; gap: 8px; margin: 14px 0; }
+  .chips button, .heat button { flex: 1; border: 2px solid #c9d1e0; background: #fff; border-radius: 12px; padding: 10px 4px; }
+  .chips button.on, .heat button.on { background: #0b2a5b; border-color: #0b2a5b; color: #fff; font-weight: 800; }
   .panel { background: #fff; border-radius: 18px; padding: 18px; margin-top: 16px; }
-  label { display: block; font-weight: 700; margin-bottom: 16px; }
-  label span { display: block; font-weight: 400; font-size: 14px; color: #55607a; }
-  select, input { display: block; width: 100%; font: inherit; font-size: 20px; padding: 12px; margin-top: 6px; border: 2px solid #c9d1e0; border-radius: 12px; background: #fff; color: inherit; }
+  .warn { background: #fff4d6; border: 1px solid #e7d9a8; border-radius: 12px; padding: 10px 12px; font-size: 15px; margin-top: 14px; }
+  label, .field { display: block; font-weight: 700; margin-bottom: 16px; }
+  .heat { display: flex; gap: 8px; margin-top: 6px; }
+  .heat button { font-size: 20px; padding: 14px 4px; }
+  input { display: block; width: 100%; font: inherit; font-size: 20px; padding: 12px; margin-top: 6px; border: 2px solid #c9d1e0; border-radius: 12px; background: #fff; color: inherit; }
   .send { width: 100%; background: #0b2a5b; color: #fff; border: 0; border-radius: 12px; padding: 15px; font-size: 21px; font-weight: 800; }
-  button:disabled { opacity: .6; }
   #where { font-size: 15px; color: #55607a; text-align: center; margin: 10px 0 0; }
   #result { font-weight: 700; text-align: center; margin: 10px 0 0; }
   nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: #fff; border-top: 1px solid #d5dbe8; padding-bottom: env(safe-area-inset-bottom); }
@@ -98,7 +106,7 @@ const configAtOpen = readConfigText();
 <body>
 <header>
   <div class="head">
-    <h1><span id="title"></span><div class="meta" id="meta">讀取中…</div></h1>
+    <h1>拓場展會客戶簿<div class="meta" id="meta">讀取中…</div></h1>
     <button class="qrbtn" id="qrbtn" type="button">QR</button>
   </div>
 </header>
@@ -107,33 +115,58 @@ const configAtOpen = readConfigText();
 <div class="wrap">
   <div id="error" hidden></div>
 
-  <main id="view-board">
-    <div class="summary" id="summary">讀取中…</div>
-    <div id="cards"></div>
+  <main id="view-today">
+    <div class="total">今天收了<b id="t-total">–</b>位客戶
+      <div class="counts"><div class="hot">🔥 熱 <span id="t-hot">–</span></div><div class="warm">🙂 溫 <span id="t-warm">–</span></div><div class="cold">❄️ 冷 <span id="t-cold">–</span></div></div>
+    </div>
+    <h2 id="t-title">今天最熱的客戶</h2>
+    <div id="t-list"></div>
   </main>
 
   <main id="view-input" hidden>
+    <div class="warn">⚠️ 這是公開的課堂資料庫，沒有登入，資料刪不掉。<b>只能填虛構的客戶</b>，不要填真實姓名、公司或聯絡方式。</div>
     <form class="panel" id="form" novalidate>
-      <label>選數字<select id="f-metric"></select></label>
-      <label>今天的數值<span id="f-hint"></span><input id="f-value" type="number" min="0" step="any" inputmode="decimal"></label>
-      <label>你的名字<input id="f-name" type="text" maxlength="20" placeholder="例如：小王"></label>
+      <label>客戶名稱<input id="f-name" type="text" maxlength="30" placeholder="例如：王測試" autocomplete="off"></label>
+      <label>公司<input id="f-company" type="text" maxlength="40" placeholder="例如：範例食品" autocomplete="off"></label>
+      <label>有興趣的產品<input id="f-product" type="text" maxlength="40" placeholder="例如：包裝設備" list="products" autocomplete="off"></label>
+      <datalist id="products"></datalist>
+      <div class="field">熱度
+        <div class="heat" id="f-heat">
+          <button type="button" data-heat="熱">🔥 熱</button>
+          <button type="button" data-heat="溫">🙂 溫</button>
+          <button type="button" data-heat="冷">❄️ 冷</button>
+        </div>
+      </div>
+      <label>登錄人（你的名字）<input id="f-by" type="text" maxlength="20" placeholder="例如：業務A"></label>
       <button class="send" id="send" type="submit" disabled>送出</button>
       <p id="where"></p>
       <p id="result" role="status"></p>
     </form>
   </main>
+
+  <main id="view-list" hidden>
+    <div class="chips" id="chips">
+      <button type="button" data-filter="全部">全部</button>
+      <button type="button" data-filter="熱">🔥 熱</button>
+      <button type="button" data-filter="溫">🙂 溫</button>
+      <button type="button" data-filter="冷">❄️ 冷</button>
+    </div>
+    <div class="info" id="l-count"></div>
+    <div id="l-list"></div>
+  </main>
 </div>
 
 <nav>
-  <button type="button" id="tab-board">看板</button>
-  <button type="button" id="tab-input">回報數字</button>
+  <button type="button" id="tab-today">今日</button>
+  <button type="button" id="tab-input">登錄客戶</button>
+  <button type="button" id="tab-list">全部客戶</button>
 </nav>
 
 <div class="overlay" id="overlay" hidden>
   <div class="sheet">
     <div class="switch">
-      <button type="button" id="qr-board">看板本身</button>
-      <button type="button" id="qr-input">回報數字</button>
+      <button type="button" id="qr-today">今日首頁</button>
+      <button type="button" id="qr-input">登錄客戶</button>
     </div>
     <div id="qrbox"></div>
     <p id="qrurl"></p>
@@ -145,91 +178,28 @@ const configAtOpen = readConfigText();
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" async></script>
 <script>
 /* ===== 設定區 ===== */
-const COMPANY = "拓場貿易股份有限公司";
-const BOARD = "Olive-Avy-ig61";
-const METRICS = [
-  { id: "m1", name: "90 天沒回收的逾期帳款金額", unit: "萬元", target: 50, red: 150, higher: false, hint: "單位：萬元" },
-  { id: "m2", name: "展會上的來客數", unit: "人", target: 50, red: 10, higher: true, hint: "單位：人" },
-  { id: "m3", name: "機器組合後離庫，是否確實安裝到客人產線", unit: "項", target: 0, red: 3, higher: false, hint: "填「還沒確實安裝到客人產線」的項數" }
-];
+const BOARD = "Olive-Avy-04rw";
+const KIND = "customer";
 /* ===== 設定區結束（版本號 APP_VERSION 在檔案最上面） ===== */
 
 const MODES = {
-  local: { name: "💻 本機檔案", text: "只在這台電腦。別人、你的手機都打不開。", tip: "這是你電腦裡的檔案位置，手機掃了打不開。要放上網才行。", where: "送出後，數字只存在這台裝置。" },
-  web:   { name: "🌐 已放上網", text: "大家都打得開；但回報的數字只存在『那一支手機』，別人看不到。", tip: "大家都打得開；但現在回報的數字只存在對方的手機，你的看板看不到。", where: "送出後，數字只存在這支手機，別人看不到。" },
-  cloud: { name: "🔄 已接雲端資料庫", text: "大家的回報都存進同一個資料庫，10 秒內同步。", tip: "回報會存進雲端資料庫，你的看板 10 秒內更新。", where: "送出後，數字存進雲端資料庫，大家都看得到。" }
+  local: { name: "💻 本機檔案", text: "只在這台電腦。別人、你的手機都打不開。", tip: "這是你電腦裡的檔案位置，手機掃了打不開。要放上網才行。", where: "送出後，資料只存在這台裝置。" },
+  web:   { name: "🌐 已放上網", text: "登錄的客戶只存在『那一支手機』，別人看不到。", tip: "大家都打得開；但現在登錄的客戶只存在對方的手機，你看不到。", where: "送出後，資料只存在這支手機，別人看不到。" },
+  cloud: { name: "🔄 已接雲端資料庫", text: "大家的登錄都存進同一個資料庫，10 秒內同步。", tip: "登錄會存進雲端資料庫，你的首頁 10 秒內更新。", where: "送出後，資料存進雲端資料庫，大家都看得到。" }
 };
-const LIGHTS = { green: ["✓", "綠燈"], yellow: ["!", "黃燈"], red: ["✕", "紅燈"] };
+const HEATS = { "熱": { cls: "hot", label: "🔥 熱", order: 0 }, "溫": { cls: "warm", label: "🙂 溫", order: 1 }, "冷": { cls: "cold", label: "❄️ 冷", order: 2 } };
 const KEY = "board:" + BOARD;
-let mode = "local", cloud = null, memory = null, rows = [];
+let mode = "local", cloud = null, memory = null, rows = [], shown = "", heat = "", filter = "全部";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pad = (n) => String(n).padStart(2, "0");
-const fmt = (v) => Number(v).toLocaleString("zh-TW", { maximumFractionDigits: 1 });
 const dayText = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
-const daysAgo = (n) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n); };
-const clock = (s) => { const t = new Date(s); return isNaN(t) ? "" : pad(t.getHours()) + ":" + pad(t.getMinutes()); };
-
-/* 範例數字：用日期算出來，每台裝置都一樣 */
-function sample(index, date) {
-  const m = METRICS[index];
-  const n = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
-  const k = 0.35 + 0.45 * Math.sin(n * 1.7 + (index + 1) * 2.1);
-  const gap = Math.abs(m.target - m.red) * k;
-  const v = m.higher ? m.target - gap : m.target + gap;
-  return Math.max(0, Math.round(v * 10) / 10);
-}
-function lightOf(m, v) {
-  if (m.higher ? v < m.red : v > m.red) return "red";
-  if (m.higher ? v >= m.target : v <= m.target) return "green";
-  return "yellow";
-}
-/* 某一天的數值：那天最後一筆回報，沒有就用範例 */
-function valueOn(index, date) {
-  const day = dayText(date);
-  const list = rows.filter((r) => r.metric === METRICS[index].id && r.day === day);
-  const last = list[list.length - 1];
-  return last ? { v: Number(last.value), report: last } : { v: sample(index, date) };
-}
-
-function chart(m, values, light) {
-  const W = 320, H = 90, P = 8;
-  const all = values.concat([m.target, m.red]);
-  const min = Math.min(...all), max = Math.max(...all) === min ? min + 1 : Math.max(...all);
-  const x = (i) => P + i * (W - 2 * P) / (values.length - 1);
-  const y = (v) => (H - P - (v - min) * (H - 2 * P) / (max - min)).toFixed(1);
-  const line = (v, color) => `<line x1="${P}" x2="${W - P}" y1="${y(v)}" y2="${y(v)}" stroke="${color}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
-  const color = { red: "#d03b3b", yellow: "#fab219", green: "#0ca30c" }[light];
-  return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="最近 14 天折線圖">` +
-    line(m.target, "#0ca30c") + line(m.red, "#d03b3b") +
-    `<polyline points="${values.map((v, i) => x(i).toFixed(1) + "," + y(v)).join(" ")}" fill="none" stroke="#2a5db0" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` +
-    `<circle cx="${x(values.length - 1)}" cy="${y(values[values.length - 1])}" r="5" fill="${color}" stroke="#fff" stroke-width="2"/></svg>` +
-    `<div class="legend"><span>最近 14 天</span><span>┅ 綠：目標　紅：紅燈線</span></div>`;
-}
-
-function render() {
-  let reds = 0;
-  $("cards").innerHTML = METRICS.map((m, i) => {
-    const today = valueOn(i, daysAgo(0));
-    const values = [];
-    for (let n = 13; n >= 0; n--) values.push(valueOn(i, daysAgo(n)).v);
-    const light = lightOf(m, today.v);
-    if (light === "red") reds++;
-    const diff = Math.round((today.v - values[12]) * 10) / 10;
-    const change = diff === 0 ? "比昨天：持平" : "比昨天：" + (diff > 0 ? "▲ +" : "▼ ") + fmt(diff) + " " + m.unit + ((diff > 0) === m.higher ? "（變好）" : "（變差）");
-    const who = today.report ? esc(today.report.reporter) + " " + clock(today.report.created_at) + " 回報" : "今天還沒有人回報（顯示範例數字）";
-    return `<section class="card ${light}">
-      <div class="name">${m.name}</div>
-      <div class="row"><div class="value">${fmt(today.v)}<small>${m.unit}</small></div><div class="light"><i>${LIGHTS[light][0]}</i>${LIGHTS[light][1]}</div></div>
-      <div class="info">${who}</div>
-      <div class="info">目標 ${fmt(m.target)} ${m.unit}｜${m.higher ? "低於" : "超過"} ${fmt(m.red)} ${m.unit}紅燈</div>
-      <div class="info">${change}</div>
-      ${chart(m, values, light)}
-    </section>`;
-  }).join("");
-  $("summary").textContent = reds ? "🔴 今天有 " + reds + " 個紅燈" : "🟢 今天有 0 個紅燈";
-}
+const when = (s) => {
+  const t = new Date(s);
+  if (isNaN(t)) return "";
+  return (dayText(t) === dayText(new Date()) ? "今天 " : (t.getMonth() + 1) + "/" + t.getDate() + " ") + pad(t.getHours()) + ":" + pad(t.getMinutes());
+};
 
 /* ===== 資料存取 ===== */
 function api(path, options) {
@@ -238,7 +208,7 @@ function api(path, options) {
   o.cache = "no-store";
   return fetch(cloud.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/" + path, o).then((r) => {
     if (!r.ok) throw new Error("HTTP " + r.status);
-    return r;
+    return r.json();
   });
 }
 function localRows() {
@@ -248,19 +218,63 @@ function localRows() {
     return Array.isArray(list) ? list : [];
   } catch (e) { return []; }
 }
-function readRows() {
-  if (mode !== "cloud") return Promise.resolve(localRows());
-  return api("readings?select=metric,value,reporter,day,created_at&board=eq." + encodeURIComponent(BOARD) +
-    "&day=gte." + dayText(daysAgo(13)) + "&order=created_at").then((r) => r.json());
-}
-function addRow(row) {
-  if (mode === "cloud") {
-    return api("readings", { method: "POST", headers: { "Prefer": "return=minimal" }, body: JSON.stringify(row) });
-  }
-  const list = localRows().concat([Object.assign({ created_at: new Date().toISOString() }, row)]);
+function localSave(list) {
   try { localStorage.setItem(KEY, JSON.stringify(list)); memory = null; }
   catch (e) { memory = list; }
+}
+function readRows() {
+  if (mode !== "cloud") return Promise.resolve(localRows());
+  return api("records?select=*&board=eq." + encodeURIComponent(BOARD) + "&kind=eq." + KIND + "&order=created_at.desc&limit=200");
+}
+function addRow(data, reporter) {
+  const row = { board: BOARD, kind: KIND, data: data, status: "待聯絡", reporter: reporter };
+  if (mode === "cloud") return api("records", { method: "POST", headers: { "Prefer": "return=representation" }, body: JSON.stringify(row) });
+  const now = new Date().toISOString();
+  localSave([Object.assign({ id: Date.now() + "-" + Math.floor(Math.random() * 1e6), created_at: now, updated_at: now }, row)].concat(localRows()));
   return Promise.resolve();
+}
+function setStatus(id, status) {
+  const now = new Date().toISOString();
+  if (mode === "cloud") {
+    return api("records?id=eq." + encodeURIComponent(id) + "&board=eq." + encodeURIComponent(BOARD),
+      { method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify({ status: status, updated_at: now }) })
+      .then((changed) => { if (!changed.length) throw new Error("沒有改到資料"); });
+  }
+  localSave(localRows().map((r) => String(r.id) === String(id) ? Object.assign({}, r, { status: status, updated_at: now }) : r));
+  return Promise.resolve();
+}
+
+/* ===== 畫面 ===== */
+const heatOf = (r) => HEATS[r.data.heat] || HEATS["冷"];
+const liveRows = () => rows.filter((r) => r && r.status !== "已刪除" && r.data && typeof r.data === "object");
+function card(r, actions) {
+  const h = heatOf(r), done = r.status === "已聯絡";
+  return `<article class="card ${h.cls}" data-id="${esc(r.id)}">
+    <div class="row"><div class="name">${esc(r.data.name)}</div><div class="badge">${h.label}</div></div>
+    <div>${esc(r.data.company)}</div>
+    <div>想看：${esc(r.data.product)}</div>
+    <div class="info">${when(r.created_at)}｜${esc(r.reporter)} 登錄｜${done ? "✓ 已聯絡" : "待聯絡"}</div>` +
+    (actions ? `<div class="actions"><button type="button" data-status="${done ? "待聯絡" : "已聯絡"}">${done ? "改回待聯絡" : "✓ 標記已聯絡"}</button><button type="button" class="del" data-status="已刪除">刪除</button></div>` : "") +
+    `</article>`;
+}
+function render() {
+  const all = liveRows();
+  const today = dayText(new Date());
+  const mine = all.filter((r) => dayText(new Date(r.created_at)) === today);
+  const of = (name) => mine.filter((r) => heatOf(r) === HEATS[name]);
+  $("t-total").textContent = mine.length;
+  $("t-hot").textContent = of("熱").length;
+  $("t-warm").textContent = of("溫").length;
+  $("t-cold").textContent = of("冷").length;
+  const best = of("熱").length ? of("熱") : of("溫");
+  $("t-title").textContent = !of("熱").length && best.length ? "今天還沒有「熱」的，先看「溫」的" : "今天最熱的客戶";
+  $("t-list").innerHTML = best.length ? best.map((r) => card(r, false)).join("") :
+    `<p class="empty">${mine.length ? "今天收到的都是「冷」客戶" : "今天還沒有登錄客戶"}</p>`;
+
+  const list = all.filter((r) => filter === "全部" || heatOf(r) === HEATS[filter]);
+  $("l-count").textContent = "共 " + list.length + " 位（最多顯示最新 200 筆登錄）";
+  $("l-list").innerHTML = list.length ? list.map((r) => card(r, true)).join("") : '<p class="empty">還沒有資料</p>';
+  $("products").innerHTML = Array.from(new Set(all.map((r) => r.data.product))).map((p) => `<option value="${esc(p)}">`).join("");
 }
 function showError(text) { $("error").textContent = text; $("error").hidden = !text; }
 function refresh() {
@@ -269,42 +283,64 @@ function refresh() {
     showError("");
     const now = new Date();
     $("meta").textContent = "更新時間 " + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds()) + "｜第 " + APP_VERSION + " 版";
-    render();
+    const state = dayText(now) + JSON.stringify(data);
+    if (state !== shown) { shown = state; render(); }
   }).catch((e) => {
     showError("讀取失敗（" + e.message + "），10 秒後再試。");
-    $("meta").textContent = "尚未更新｜第 " + APP_VERSION + " 版";
-    render();
+    if (!shown) $("meta").textContent = "尚未更新｜第 " + APP_VERSION + " 版";
   });
 }
 
+function pickHeat(value) {
+  heat = value;
+  $("f-heat").querySelectorAll("button").forEach((b) => { b.className = b.dataset.heat === value ? "on" : ""; });
+}
 function submit(event) {
   event.preventDefault();
   const say = (t) => { $("result").textContent = t; };
-  const raw = $("f-value").value.trim(), value = Number(raw), reporter = $("f-name").value.trim();
-  if (raw === "" || !isFinite(value) || value < 0) return say("請輸入 0 以上的數字");
-  if (!reporter) return say("請填名字");
-  const row = { board: BOARD, metric: $("f-metric").value, value: value, reporter: reporter, day: dayText(new Date()) };
+  const data = { name: $("f-name").value.trim(), company: $("f-company").value.trim(), product: $("f-product").value.trim(), heat: heat };
+  const by = $("f-by").value.trim();
+  if (!data.name) return say("請填客戶名稱");
+  if (!data.company) return say("請填公司");
+  if (!data.product) return say("請填有興趣的產品");
+  if (!heat) return say("請選熱度");
+  if (!by) return say("請填登錄人");
   $("send").disabled = true;
   say("送出中…");
-  addRow(row).then(() => {
-    say(mode === "cloud" ? "已送出，存進雲端資料庫了" : "已存在這支手機（還沒接雲端）");
-    $("f-value").value = "";
+  addRow(data, by).then(() => {
+    say(mode === "cloud" ? "已登錄「" + data.name + "」" : "已存在這支手機（還沒接雲端）");
+    $("form").reset();
+    $("f-by").value = by;
+    pickHeat("");
+    try { localStorage.setItem(KEY + ":by", by); } catch (e) {}
     return refresh();
   }).catch((e) => say("送出失敗（" + e.message + "），請再試一次"))
     .then(() => { $("send").disabled = false; });
 }
+function onListClick(event) {
+  const button = event.target.closest("button[data-status]");
+  if (!button) return;
+  const status = button.dataset.status;
+  if (status === "已刪除" && !confirm("要刪除這位客戶嗎？刪除後畫面上不再顯示。")) return;
+  button.disabled = true;
+  setStatus(button.closest("article").dataset.id, status).then(refresh).catch((e) => {
+    button.disabled = false;
+    showError("修改失敗（" + e.message + "）");
+  });
+}
 
 /* ===== 分頁、QR、啟動 ===== */
+const VIEWS = ["today", "input", "list"];
 function showView(view) {
-  ["board", "input"].forEach((v) => {
+  VIEWS.forEach((v) => {
     $("view-" + v).hidden = v !== view;
     $("tab-" + v).className = v === view ? "on" : "";
   });
-  try { history.replaceState(null, "", location.pathname + (view === "input" ? "?view=input" : "")); } catch (e) {}
+  try { history.replaceState(null, "", location.pathname + (view === "today" ? "" : "?view=" + view)); } catch (e) {}
   window.scrollTo(0, 0);
 }
 function showQR(which) {
-  $("qr-board").className = which === "board" ? "on" : "";
+  $("qr-today").className = which === "today" ? "on" : "";
   $("qr-input").className = which === "input" ? "on" : "";
   $("overlay").hidden = false;
   $("qrbox").innerHTML = "";
@@ -330,7 +366,7 @@ function appleIcon() {
     g.font = "bold 110px 'PingFang TC','Microsoft JhengHei',sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(COMPANY.charAt(0), 90, 96);
+    g.fillText("拓", 90, 96);
     const link = document.createElement("link");
     link.rel = "apple-touch-icon";
     link.href = c.toDataURL("image/png");
@@ -338,19 +374,20 @@ function appleIcon() {
   } catch (e) {}
 }
 function start() {
-  $("title").textContent = COMPANY + " 經營看板";
-  $("f-metric").innerHTML = METRICS.map((m) => `<option value="${m.id}">${m.name}（${m.unit}）</option>`).join("");
-  const hint = () => { $("f-hint").textContent = METRICS.find((m) => m.id === $("f-metric").value).hint; };
-  $("f-metric").onchange = hint;
-  hint();
+  const found = location.search.match(/[?&]view=([a-z]+)/);
+  VIEWS.forEach((v) => { $("tab-" + v).onclick = () => showView(v); });
+  $("f-heat").onclick = (e) => { const b = e.target.closest("button"); if (b) pickHeat(b.dataset.heat); };
+  const chips = () => $("chips").querySelectorAll("button").forEach((b) => { b.className = b.dataset.filter === filter ? "on" : ""; });
+  $("chips").onclick = (e) => { const b = e.target.closest("button"); if (b) { filter = b.dataset.filter; chips(); render(); } };
+  chips();
   $("form").onsubmit = submit;
-  $("tab-board").onclick = () => showView("board");
-  $("tab-input").onclick = () => showView("input");
-  $("qrbtn").onclick = () => showQR("board");
-  $("qr-board").onclick = () => showQR("board");
+  $("l-list").onclick = onListClick;
+  $("qrbtn").onclick = () => showQR("today");
+  $("qr-today").onclick = () => showQR("today");
   $("qr-input").onclick = () => showQR("input");
   $("qrclose").onclick = () => { $("overlay").hidden = true; };
-  showView(/[?&]view=input/.test(location.search) ? "input" : "board");
+  try { $("f-by").value = localStorage.getItem(KEY + ":by") || ""; } catch (e) {}
+  showView(found && VIEWS.indexOf(found[1]) >= 0 ? found[1] : "today");
   appleIcon();
   configAtOpen.then((text) => {
     if (!IS_LOCAL) {
